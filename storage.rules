@@ -1,0 +1,15 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    function isAdmin() {
+      return request.auth != null &&
+        firestore.exists(/databases/(default)/documents/tico_admins/$(request.auth.uid));
+    }
+    match /{prefix}/{allPaths=**} {
+      allow read: if prefix.matches('tico_.*');
+      allow write: if prefix.matches('tico_.*') && isAdmin()
+                   && request.resource.size < 8 * 1024 * 1024
+                   && request.resource.contentType.matches('image/.*');
+    }
+  }
+}

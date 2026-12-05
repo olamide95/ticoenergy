@@ -1,0 +1,32 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAdmin() {
+      return request.auth != null && exists(/databases/$(database)/documents/tico_admins/$(request.auth.uid));
+    }
+    // Storefront content: anyone reads, only admins write
+    match /tico_products/{id}     { allow read: if true; allow write: if isAdmin(); }
+    match /tico_projects/{id}     { allow read: if true; allow write: if isAdmin(); }
+    match /tico_testimonials/{id} { allow read: if true; allow write: if isAdmin(); }
+    match /tico_config/{id}       { allow read: if true; allow write: if isAdmin(); }
+
+    // Customers can place orders and send quote requests, never read or edit them
+    match /tico_orders/{id} {
+      allow create: if request.resource.data.total is number
+                    && request.resource.data.items is list
+                    && request.resource.data.items.size() > 0
+                    && request.resource.data.paid == false
+                    && request.resource.data.status == 'pending';
+      allow read, update, delete: if isAdmin();
+    }
+    match /tico_quotes/{id} {
+      allow create: if request.resource.data.name is string
+                    && request.resource.data.phone is string
+                    && request.resource.data.status == 'new';
+      allow read, update, delete: if isAdmin();
+    }
+
+    // Admin allow-list: create documents here by hand in the Firebase console
+    match /tico_admins/{uid} { allow read: if request.auth != null && request.auth.uid == uid; allow write: if false; }
+  }
+}
